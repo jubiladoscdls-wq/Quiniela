@@ -1,0 +1,169 @@
+name: Quiniela
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/quiniela.yml']
+  schedule:
+    - cron: '17 6 * * *'
+permissions:
+  contents: write
+jobs:
+  quiniela:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Descargar
+        run: |
+          mkdir -p datos historial
+          bajar() { curl -fsSL -m 60 --retry 3 -o "datos/${1}_${2}.csv" "https://www.football-data.co.uk/mmz4281/${2}/${1}.csv" || echo "Falta $1 $2"; }
+          for t in 1617 1718 1819 1920 2021 2122 2223 2324 2425 2526 2627; do
+            for d in SP1 SP2; do bajar $d $t; done
+          done
+          for t in 2324 2425 2526 2627; do
+            for d in E0 E1 SC0 D1 I1 F1 P1 N1; do bajar $d $t; done
+          done
+          curl -fsSL -m 60 --retry 3 -o /tmp/boleta.html "https://www.quinielafutbol.info/proximas-jornadas-de-la-quiniela.html"
+      - name: Calcular
+        run: |
+          python3 - <<'PY'
+          import csv, glob, html, json, math, os, re, unicodedata
+          from datetime import datetime
+
+          QUITAR = {"fc", "cf", "ud", "cd", "rc", "rcd", "sd", "ca", "afc", "ac", "as", "ssc", "sc", "club", "de", "r"}
+
+          def clave(n):
+              n = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower()
+              return " ".join(w for w in re.sub(r"[^a-z0-9]+", " ", n).split() if w not in QUITAR)
+
+          ALIAS = """Rayo Vallecano=Vallecano;Atletico Madrid=Ath Madrid;Atletico=Ath Madrid
+          Athletic=Ath Bilbao;Athletic Bilbao=Ath Bilbao;Real Sociedad=Sociedad;Real Sociedad B=Sociedad B
+          Racing Santander=Santander;Racing=Santander;Deportivo=La Coruna;Deportivo La Coruna=La Coruna
+          Celta Vigo=Celta;Celta Fortuna=Celta B;Real Betis=Betis;Deportivo Alaves=Alaves;Espanyol=Espanol
+          Real Valladolid=Valladolid;Real Oviedo=Oviedo;Sporting Gijon=Sp Gijon;Sporting=Sp Gijon
+          Real Zaragoza=Zaragoza;Cultural Leonesa=Leonesa
+          Manchester City=Man City;Manchester United=Man United;Nottingham Forest=Nott'm Forest
+          Leeds United=Leeds;Ipswich Town=Ipswich;Hull City=Hull;Coventry City=Coventry
+          Newcastle United=Newcastle;Tottenham Hotspur=Tottenham;Brighton Hove Albion=Brighton
+          West Ham United=West Ham;Wolverhampton=Wolves;Wolverhampton Wanderers=Wolves
+          Leicester City=Leicester;Norwich City=Norwich;Stoke City=Stoke;Swansea City=Swansea
+          Cardiff City=Cardiff;Birmingham City=Birmingham;Blackburn Rovers=Blackburn;Derby County=Derby
+          Preston North End=Preston;Queens Park Rangers=QPR;West Bromwich Albion=West Brom
+          West Bromwich=West Brom;Sheffield Wednesday=Sheffield Weds;Charlton Athletic=Charlton
+          Oxford United=Oxford;Lincoln City=Lincoln;Bolton Wanderers=Bolton;Heart of Midlothian=Hearts
+          Borussia Dortmund=Dortmund;Bayer Leverkusen=Leverkusen;Eintracht Frankfurt=Ein Frankfurt
+          Borussia Monchengladbach=M'gladbach;Colonia=FC Koln;Bayern Munchen=Bayern Munich;Bayern=Bayern Munich
+          Inter Milan=Inter;Inter de Milan=Inter;Napoles=Napoli;Paris Saint Germain=Paris SG;PSG=Paris SG
+          Sporting Lisboa=Sp Lisbon;Sporting Portugal=Sp Lisbon;Oporto=Porto;PSV=PSV Eindhoven"""
+          ALIAS = {clave(a): b for a, b in (x.split("=") for x in re.split(r"[;\n]\s*", ALIAS.strip()))}
+
+          grupos = {}
+          for f in glob.glob("datos/*.csv"):
+              liga = os.path.basename(f).split("_")[0]
+              g = {"SP1": "SP", "SP2": "SP", "E0": "E", "E1": "E"}.get(liga, liga)
+              with open(f, encoding="utf-8-sig", errors="replace") as fh:
+                  for r in csv.DictReader(fh):
+                      try:
+                          d, h, a = r["Date"], r["HomeTeam"], r["AwayTeam"]
+                          hg, ag = int(r["FTHG"]), int(r["FTAG"])
+                          fmt = "%d/%m/%Y" if len(d) == 10 else "%d/%m/%y"
+                          grupos.setdefault(g, []).append((datetime.strptime(d, fmt), h, a, hg, ag))
+                      except (KeyError, ValueError, TypeError):
+                          pass
+
+          equipos = {}
+          ultimo = max(x[0] for gs in grupos.values() for x in gs)
+          for g, games in grupos.items():
+              W = [math.exp(-(ultimo - x[0]).days / 365) for x in games]
+              teams = {x[1] for x in games} | {x[2] for x in games}
+              mh = sum(w * x[3] for w, x in zip(W, games)) / sum(W)
+              ma = sum(w * x[4] for w, x in zip(W, games)) / sum(W)
+              att = {t: 1.0 for t in teams}
+              dfn = {t: 1.0 for t in teams}
+              for _ in range(40):
+                  for target, other, is_att in ((att, dfn, True), (dfn, att, False)):
+                      num = {t: 4 for t in teams}
+                      den = {t: 4 for t in teams}
+                      for w, (_, h, a, hg, ag) in zip(W, games):
+                          if is_att:
+                              num[h] += w * hg; den[h] += w * mh * other[a]
+                              num[a] += w * ag; den[a] += w * ma * other[h]
+                          else:
+                              num[a] += w * hg; den[a] += w * mh * other[h]
+                              num[h] += w * ag; den[h] += w * ma * other[a]
+                      for t in teams:
+                          target[t] = num[t] / den[t]
+              for t in teams:
+                  equipos[clave(t)] = (g, att[t], dfn[t], mh, ma)
+
+          def buscar(n):
+              return equipos.get(clave(ALIAS.get(clave(n), n)))
+
+          def pois(l):
+              p = [math.exp(-l) * l**i / math.factorial(i) for i in range(12)]
+              s = sum(p)
+              return [x / s for x in p]
+
+          pagina = open("/tmp/boleta.html", encoding="utf-8", errors="replace").read()
+          trozos = re.split(r'aria-label="Partidos programados jornada (\d+)"', pagina)
+          hechas = set()
+          salida = ["# Quiniela", "", "Actualizado el " + datetime.now().strftime("%d/%m/%Y") + ". Porcentajes: 1 / X / 2.", ""]
+          for num, trozo in zip(trozos[1::2], trozos[2::2]):
+              if num in hechas:
+                  continue
+              partidos = []
+              for fila in re.split(r"<tr[ >]", trozo.split("</table>")[0]):
+                  m = re.search(r'data-partido-modal="([^"]*)"', fila)
+                  if not m:
+                      continue
+                  try:
+                      j = json.loads(html.unescape(m.group(1)))
+                      local, visitante = j["local"]["nombre"], j["visitante"]["nombre"]
+                  except (ValueError, KeyError, TypeError):
+                      continue
+                  f = re.search(r"\d{1,2}/\d{1,2}/\d{4}", fila[m.end():])
+                  partidos.append((local, visitante, f.group(0) if f else ""))
+              if len(partidos) < 14:
+                  continue
+              hechas.add(num)
+              fechas = sorted((p[2] for p in partidos if p[2]), key=lambda d: datetime.strptime(d, "%d/%m/%Y"))
+              tabla = ["## Jornada " + num + (" (desde el " + fechas[0] + ")" if fechas else ""), "",
+                       "| N | Partido | Signo | % |", "|-|-|-|-|"]
+              pleno = []
+              for n, (h, a, _) in enumerate(partidos[:15], 1):
+                  x, y = buscar(h), buscar(a)
+                  if x and y:
+                      mh, ma = (x[3] + y[3]) / 2, (x[4] + y[4]) / 2
+                      lh, la = mh * x[1] * y[2], ma * y[1] * x[2]
+                      nota = "" if x[0] == y[0] else " (aprox.)"
+                  else:
+                      lh, la, nota = 1.45, 1.15, " (sin datos)"
+                  ph, pa = pois(lh), pois(la)
+                  if n == 15:
+                      for nombre, p in ((h, ph), (a, pa)):
+                          v = [p[0], p[1], p[2], sum(p[3:])]
+                          pleno.append(f"- {nombre}: **{'012M'[v.index(max(v))]}**{nota}")
+                      continue
+                  p = [0, 0, 0]
+                  for i in range(12):
+                      for k in range(12):
+                          p[0 if i > k else 1 if i == k else 2] += ph[i] * pa[k]
+                  orden = sorted(range(3), key=lambda i: -p[i])
+                  signo = "**" + "1X2"[orden[0]] + "**"
+                  if p[orden[0]] - p[orden[1]] < 0.12:
+                      signo += " (doble " + "".join("1X2"[i] for i in sorted(orden[:2])) + ")"
+                  tabla.append(f"| {n} | {h} - {a}{nota} | {signo} | {p[0]*100:.0f}/{p[1]*100:.0f}/{p[2]*100:.0f} |")
+              if pleno:
+                  tabla += ["", "**Pleno al 15**", ""] + pleno
+              open("historial/jornada_" + num + ".md", "w").write("\n".join(tabla) + "\n")
+              salida += tabla + [""]
+
+          if not hechas:
+              raise SystemExit("No se ha podido leer la boleta: la web ha cambiado")
+          open("QUINIELA.md", "w").write("\n".join(salida))
+          PY
+      - name: Guardar
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add datos historial QUINIELA.md
+          git diff --cached --quiet || (git commit -m "Actualizar quiniela" && git pull --rebase && git push)
