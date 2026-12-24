@@ -1,0 +1,114 @@
+name: Datos
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/datos.yml']
+  schedule:
+    - cron: '0 6 * * 2,5'
+permissions:
+  contents: write
+jobs:
+  historico:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Descargar resultados
+        run: |
+          mkdir -p datos
+          for t in 1617 1718 1819 1920 2021 2122 2223 2324 2425 2526 2627; do
+            for d in SP1 SP2; do
+              curl -fsSL --retry 3 -o "datos/${d}_${t}.csv" "https://www.football-data.co.uk/mmz4281/${t}/${d}.csv" || echo "Falta ${d} ${t}"
+            done
+          done
+          test -n "$(ls datos)"
+      - name: Calcular pronosticos
+        run: |
+          python3 - <<'PY'
+          import csv, glob, math
+          from datetime import datetime
+
+          JORNADA = "3 de enero de 2027"
+          PARTIDOS = [
+              ("Vallecano", "Ath Madrid"), ("Levante", "Valencia"),
+              ("Sociedad", "Osasuna"), ("Villarreal", "Sevilla"),
+              ("Real Madrid", "Getafe"), ("Malaga", "Elche"),
+              ("Santander", "Ath Bilbao"), ("Celta", "La Coruna"),
+              ("Betis", "Alaves"), ("Girona", "Sabadell"),
+              ("Valladolid", "Burgos"), ("Granada", "Almeria"),
+              ("Las Palmas", "Tenerife"), ("Oviedo", "Castellon"),
+              ("Espanol", "Barcelona"),
+          ]
+
+          games = []
+          for f in glob.glob("datos/*.csv"):
+              with open(f, encoding="utf-8-sig", errors="replace") as fh:
+                  for r in csv.DictReader(fh):
+                      try:
+                          d, h, a = r["Date"], r["HomeTeam"], r["AwayTeam"]
+                          hg, ag = int(r["FTHG"]), int(r["FTAG"])
+                          fmt = "%d/%m/%Y" if len(d) == 10 else "%d/%m/%y"
+                          games.append((datetime.strptime(d, fmt), h, a, hg, ag))
+                      except (KeyError, ValueError, TypeError):
+                          pass
+
+          last = max(g[0] for g in games)
+          W = [math.exp(-(last - g[0]).days / 365) for g in games]
+          teams = {g[1] for g in games} | {g[2] for g in games}
+          tot = sum(W)
+          mh = sum(w * g[3] for w, g in zip(W, games)) / tot
+          ma = sum(w * g[4] for w, g in zip(W, games)) / tot
+          att = {t: 1.0 for t in teams}
+          dfn = {t: 1.0 for t in teams}
+          K = 4
+          for _ in range(50):
+              for target, other, is_att in ((att, dfn, True), (dfn, att, False)):
+                  num = {t: K for t in teams}
+                  den = {t: K for t in teams}
+                  for w, (_, h, a, hg, ag) in zip(W, games):
+                      if is_att:
+                          num[h] += w * hg; den[h] += w * mh * other[a]
+                          num[a] += w * ag; den[a] += w * ma * other[h]
+                      else:
+                          num[a] += w * hg; den[a] += w * mh * other[h]
+                          num[h] += w * ag; den[h] += w * ma * other[a]
+                  for t in teams:
+                      target[t] = num[t] / den[t]
+
+          def pois(l):
+              p = [math.exp(-l) * l**i / math.factorial(i) for i in range(12)]
+              s = sum(p)
+              return [x / s for x in p]
+
+          out = ["# Pronosticos: " + JORNADA, "",
+                 "Datos hasta " + last.strftime("%d/%m/%Y"), "",
+                 "| N | Partido | Signo | 1 | X | 2 |", "|-|-|-|-|-|-|"]
+          pleno = []
+          for n, (h, a) in enumerate(PARTIDOS, 1):
+              if h not in teams or a not in teams:
+                  out.append(f"| {n} | {h} - {a} | sin datos | | | |")
+                  continue
+              ph = pois(mh * att[h] * dfn[a])
+              pa = pois(ma * att[a] * dfn[h])
+              if n == 15:
+                  for name, p in ((h, ph), (a, pa)):
+                      v = [p[0], p[1], p[2], sum(p[3:])]
+                      best = "012M"[v.index(max(v))]
+                      pct = ", ".join(f"{k}: {x:.0%}" for k, x in zip("012M", v))
+                      pleno.append(f"- {name}: **{best}** ({pct})")
+                  continue
+              p = [0, 0, 0]
+              for i in range(12):
+                  for j in range(12):
+                      p[0 if i > j else 1 if i == j else 2] += ph[i] * pa[j]
+              s = "1X2"[p.index(max(p))]
+              out.append(f"| {n} | {h} - {a} | **{s}** | {p[0]:.0%} | {p[1]:.0%} | {p[2]:.0%} |")
+
+          out += ["", "## Pleno al 15", ""] + pleno
+          open("PRONOSTICOS.md", "w").write("\n".join(out) + "\n")
+          PY
+      - name: Guardar
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add datos PRONOSTICOS.md
+          git diff --cached --quiet || (git commit -m "Actualizar datos" && git push)
