@@ -1,0 +1,23 @@
+## Jornada 32 (desde el 26/12/2026)
+
+| N | Partido | Signo | % |
+|-|-|-|-|
+| 1 | Aston Villa - Leeds | **1** (doble 12) | 41/26/33 |
+| 2 | Everton - Sunderland | **1** | 47/29/25 |
+| 3 | Fulham - Brighton | **2** | 27/27/46 |
+| 4 | Ipswich Town - Brentford | **2** | 26/23/51 |
+| 5 | Tottenham - Bournemouth | **1** (doble 12) | 38/26/35 |
+| 6 | Hull City - Liverpool | **2** | 28/25/47 |
+| 7 | Newcastle - Manchester City | **2** | 32/24/45 |
+| 8 | Coventry - Chelsea | **2** (doble 12) | 35/22/42 |
+| 9 | Manchester United - Nottingham Forest | **1** (doble 12) | 43/25/32 |
+| 10 | Celtic - Motherwell | **1** | 66/20/14 |
+| 11 | Dundee - St. Mirren | **1** | 44/26/31 |
+| 12 | Falkirk - Dundee United | **1** | 50/24/26 |
+| 13 | St. Johnstone - Aberdeen | **1** | 44/24/31 |
+| 14 | Kilmarnock - Rangers | **2** | 16/19/66 |
+
+**Pleno al 15**
+
+- Crystal Palace: **0**
+- Arsenal: **M**
