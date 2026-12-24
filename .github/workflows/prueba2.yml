@@ -1,0 +1,11 @@
+name: Prueba2
+on:
+  push:
+    paths: ['.github/workflows/prueba2.yml']
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sSL -m 30 -o p.html -w "CODIGO %{http_code}\n" "https://www.quinielafutbol.info/proximas-jornadas-de-la-quiniela.html"
+          python3 -c "s=open('p.html',errors='replace').read(); i=max(s.find('Rayo'),0); print(repr(s[max(i-900,0):i+700]))"
