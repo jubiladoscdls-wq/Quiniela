@@ -1,0 +1,10 @@
+name: Prueba
+on:
+  push:
+    paths: ['.github/workflows/prueba.yml']
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sS -m 30 -w "\nCODIGO %{http_code}\n" "https://www.loteriasyapuestas.es/servicios/proximosv3?game_id=LAQU&num=2" | tail -c 3000
