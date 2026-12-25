@@ -1,6 +1,6 @@
 # Quiniela
 
-Actualizado el 24/12/2026. Porcentajes: 1 / X / 2.
+Actualizado el 25/12/2026. Porcentajes: 1 / X / 2.
 
 ## Jornada 32 (desde el 26/12/2026)
 
