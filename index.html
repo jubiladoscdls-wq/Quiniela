@@ -13,6 +13,7 @@ h1{margin:0;color:var(--v)}h2{font-size:1.05rem;margin:24px 0 8px}small,#estado{
 .s{display:none}.ver .s{display:block}.b{display:flex;gap:4px}button{font:inherit;font-weight:700;border:1px solid var(--g);background:none;color:var(--t);border-radius:8px;min-width:34px;padding:6px 4px}button.on{background:var(--v);border-color:var(--v);color:#fff}#ver{width:100%;padding:12px;margin-top:12px}.i{display:none}.ver .i{display:inline}
 #cuenta{position:sticky;bottom:0;background:var(--c);border:1px solid var(--v);border-radius:12px;padding:10px 12px;margin-top:12px;padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}#cuenta div+div{margin-top:4px}
 .b span{display:flex;flex-direction:column;align-items:center;gap:2px}.b small{font-size:.72rem;visibility:hidden}.ver .b small{visibility:visible}.ver button.r{border:2px solid #e0a100}.ver .s,.ver .i{display:none}
+#cuenta button{width:100%;margin:6px 0 4px;padding:8px}#m button:disabled{opacity:.35;color:var(--t)}#m button.on:disabled{opacity:1;color:#fff}
 .n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--g);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
 </style></head><body class="ver">
 <h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ocultar pronóstico</button><main id="m"></main><section id="aciertos"></section><div id="cuenta"></div>
@@ -49,6 +50,7 @@ function pintar(md){
   contar();
   return fecha;
 }
+let cerradas={};try{cerradas=JSON.parse(localStorage.getItem("cerradas"))||{}}catch{}
 function contar(){
   const js={};
   for(const p of document.getElementById("m").innerHTML.matchAll(/data-k="([^"]*)" data-o="X"/g)){
@@ -62,12 +64,24 @@ function contar(){
       const col=2**d*3**t,eur=(Math.max(col,2)*0.75).toFixed(2).replace(".",",");
       r=d+" dobles · "+t+" triples · "+col.toLocaleString("es-ES")+(col===1?" columna":" columnas")+" · "+eur+" €"+(col===1?" (mínimo 2 apuestas)":"");
     }
-    return "<div><b>"+esc(j)+":</b> "+r+"</div>";
+    const c=cerradas[j];
+    const bt=hechos===n.length||c?`<button data-j="${esc(j)}">${c?"🔒 Guardada · Modificar":"Guardar quiniela"}</button>`:"";
+    return "<div><b>"+esc(j)+":</b> "+r+bt+"</div>";
   }).join("");
+  document.querySelectorAll?.("#m button").forEach(b=>b.disabled=!!cerradas[b.dataset.k.split("|")[0]]);
 }
+document.getElementById("cuenta").addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  const j=b.dataset.j;
+  if(cerradas[j]){if(!confirm("¿Modificar la quiniela guardada de la "+j+"?"))return;delete cerradas[j]}
+  else cerradas[j]=true;
+  try{localStorage.setItem("cerradas",JSON.stringify(cerradas))}catch{}
+  contar();
+});
 document.getElementById("m").addEventListener("click",ev=>{
   const b=ev.target.closest("button");if(!b)return;
   const {k,o}=b.dataset,l=marcas[k]||[];
+  if(cerradas[k.split("|")[0]])return;
   marcas[k]=l.includes(o)?l.filter(v=>v!==o):[...l,o];
   b.classList.toggle("on");
   contar();
