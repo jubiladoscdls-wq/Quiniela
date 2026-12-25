@@ -11,9 +11,10 @@ body{margin:0;background:var(--f);color:var(--t);font:16px -apple-system,sans-se
 h1{margin:0;color:var(--v)}h2{font-size:1.05rem;margin:24px 0 8px}small,#estado{color:var(--g);font-size:.85rem}
 .p{display:flex;gap:10px;align-items:center;background:var(--c);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 .s{display:none}.ver .s{display:block}.b{display:flex;gap:4px}button{font:inherit;font-weight:700;border:1px solid var(--g);background:none;color:var(--t);border-radius:8px;min-width:34px;padding:6px 4px}button.on{background:var(--v);border-color:var(--v);color:#fff}#ver{width:100%;padding:12px;margin-top:12px}.i{display:none}.ver .i{display:inline}
+#cuenta{position:sticky;bottom:0;background:var(--c);border:1px solid var(--v);border-radius:12px;padding:10px 12px;margin-top:12px;padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}#cuenta div+div{margin-top:4px}
 .n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--g);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
 </style></head><body>
-<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ver pronóstico</button><main id="m"></main>
+<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ver pronóstico</button><main id="m"></main><div id="cuenta"></div>
 <script>
 const URL_DATOS="https://raw.githubusercontent.com/jubiladoscdls-wq/Quiniela/main/QUINIELA.md";
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -37,13 +38,31 @@ function pintar(md){
     }else if(x=l.match(/^- (.+): \*\*(\w)\*\*(.*)/))h+=fila(j,"15",x[1],x[2],"Pleno al 15: goles"+x[3],["0","1","2","M"]);
   }
   document.getElementById("m").innerHTML=h;
+  contar();
   return fecha;
+}
+function contar(){
+  const js={};
+  for(const p of document.getElementById("m").innerHTML.matchAll(/data-k="([^"]*)" data-o="X"/g)){
+    const k=p[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"),j=k.split("|")[0];
+    (js[j]=js[j]||[]).push((marcas[k]||[]).length);
+  }
+  document.getElementById("cuenta").innerHTML=Object.entries(js).map(([j,n])=>{
+    const hechos=n.filter(v=>v).length,d=n.filter(v=>v===2).length,t=n.filter(v=>v===3).length;
+    let r=hechos+"/"+n.length+" partidos";
+    if(hechos===n.length){
+      const col=2**d*3**t,eur=(Math.max(col,2)*0.75).toFixed(2).replace(".",",");
+      r=d+" dobles · "+t+" triples · "+col.toLocaleString("es-ES")+(col===1?" columna":" columnas")+" · "+eur+" €"+(col===1?" (mínimo 2 apuestas)":"");
+    }
+    return "<div><b>"+esc(j)+":</b> "+r+"</div>";
+  }).join("");
 }
 document.getElementById("m").addEventListener("click",ev=>{
   const b=ev.target.closest("button");if(!b)return;
   const {k,o}=b.dataset,l=marcas[k]||[];
   marcas[k]=l.includes(o)?l.filter(v=>v!==o):[...l,o];
   b.classList.toggle("on");
+  contar();
   try{localStorage.setItem("marcas",JSON.stringify(marcas))}catch{}
 });
 document.getElementById("ver").addEventListener("click",ev=>{
