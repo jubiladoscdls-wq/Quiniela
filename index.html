@@ -15,13 +15,20 @@ h1{margin:0;color:var(--v)}h2{font-size:1.05rem;margin:24px 0 8px}small,#estado{
 .b span{display:flex;flex-direction:column;align-items:center;gap:2px}.b small{font-size:.72rem;visibility:hidden}.ver .b small{visibility:visible}.ver button.r{border:2px solid #e0a100}.ver .s,.ver .i{display:none}
 .n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--g);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
 </style></head><body class="ver">
-<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ocultar pronóstico</button><main id="m"></main><div id="cuenta"></div>
+<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ocultar pronóstico</button><main id="m"></main><section id="aciertos"></section><div id="cuenta"></div>
 <script>
 const URL_DATOS="https://raw.githubusercontent.com/jubiladoscdls-wq/Quiniela/main/QUINIELA.md";
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ALIAS_T="At. Madrid=Ath Madrid;Rayo Vallecano=Vallecano;Atletico Madrid=Ath Madrid;Atletico=Ath Madrid;Athletic=Ath Bilbao;Athletic Bilbao=Ath Bilbao;Real Sociedad=Sociedad;Real Sociedad B=Sociedad B;Racing Santander=Santander;Racing=Santander;Deportivo=La Coruna;Deportivo La Coruna=La Coruna;Celta Vigo=Celta;Celta Fortuna=Celta B;Real Betis=Betis;Deportivo Alaves=Alaves;Espanyol=Espanol;Real Valladolid=Valladolid;Real Oviedo=Oviedo;Sporting Gijon=Sp Gijon;Sporting=Sp Gijon;Real Zaragoza=Zaragoza;Cultural Leonesa=Leonesa;Manchester City=Man City;Manchester United=Man United;Nottingham Forest=Nott'm Forest;Leeds United=Leeds;Ipswich Town=Ipswich;Hull City=Hull;Coventry City=Coventry;Newcastle United=Newcastle;Tottenham Hotspur=Tottenham;Brighton Hove Albion=Brighton;West Ham United=West Ham;Wolverhampton=Wolves;Wolverhampton Wanderers=Wolves;Leicester City=Leicester;Norwich City=Norwich;Stoke City=Stoke;Swansea City=Swansea;Cardiff City=Cardiff;Birmingham City=Birmingham;Blackburn Rovers=Blackburn;Derby County=Derby;Preston North End=Preston;Queens Park Rangers=QPR;West Bromwich Albion=West Brom;West Bromwich=West Brom;Sheffield Wednesday=Sheffield Weds;Charlton Athletic=Charlton;Oxford United=Oxford;Lincoln City=Lincoln;Bolton Wanderers=Bolton;Heart of Midlothian=Hearts;Borussia Dortmund=Dortmund;Bayer Leverkusen=Leverkusen;Eintracht Frankfurt=Ein Frankfurt;Borussia Monchengladbach=M'gladbach;Colonia=FC Koln;Bayern Munchen=Bayern Munich;Bayern=Bayern Munich;Inter Milan=Inter;Inter de Milan=Inter;Napoles=Napoli;Paris Saint Germain=Paris SG;PSG=Paris SG;Sporting Lisboa=Sp Lisbon;Sporting Portugal=Sp Lisbon;Oporto=Porto;PSV=PSV Eindhoven";
+const QUITAR=new Set("fc cf ud cd rc rcd sd ca afc ac as ssc sc club de r".split(" "));
+const clave=n=>n.normalize("NFKD").replace(/[^\x00-\x7f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(w=>w&&!QUITAR.has(w)).join(" ");
+const ALIAS=new Map(ALIAS_T.split(";").map(x=>{const [a,b]=x.split("=");return [clave(a),clave(b)]}));
+const equipo=n=>ALIAS.get(clave(n))||clave(n);
+const limpio=eq=>eq.replace(/ \((sin datos|aprox\.)\)/g,"");
+let partidos=[];
 let marcas={};try{marcas=JSON.parse(localStorage.getItem("marcas"))||{}}catch{}
 function fila(j,n,eq,signo,extra,ops,pc,rec){
-  const k=j+"|"+eq;
+  const k=j+"|"+limpio(eq);
   return `<div class="p"><span class="n">${n}</span><span class="m">${esc(eq)}<br><small class="i">${esc(extra)}</small></span><span class="b">`+
     ops.map((o,i)=>`<span><button data-k="${esc(k)}" data-o="${o}" class="${(marcas[k]||[]).includes(o)?"on":""}${rec.includes(o)?" r":""}">${o}</button><small>${pc[i]?esc(pc[i])+"%":"&nbsp;"}</small></span>`).join("")+
     `</span><span class="s">${esc(signo)}</span></div>`;
@@ -69,6 +76,48 @@ document.getElementById("m").addEventListener("click",ev=>{
 document.getElementById("ver").addEventListener("click",ev=>{
   ev.target.textContent=document.body.classList.toggle("ver")?"Ocultar pronóstico":"Ver pronóstico";
 });
+const RAW=URL_DATOS.replace("QUINIELA.md","");
+const texto=async u=>{try{const r=await fetch(RAW+u,{cache:"no-cache"});return r.ok?await r.text():""}catch{return ""}};
+const fechaDe=d=>{const [dd,mm,aa]=d.split("/").map(Number);return Date.UTC(aa<100?2000+aa:aa,mm-1,dd)};
+async function cargarResultados(){
+  const h=new Date(),a=(h.getFullYear()-(h.getMonth()<6?1:0))%100,t=""+a+(a+1);
+  const csv=await Promise.all("SP1 SP2 E0 E1 SC0 D1 I1 F1 P1 N1".split(" ").map(l=>texto("datos/"+l+"_"+t+".csv")));
+  const todos=[];
+  for(const c of csv){
+    const [cab,...filas]=c.replace(/^\uFEFF/,"").split(/\r?\n/),col=cab.split(",");
+    const i=["Date","HomeTeam","AwayTeam","FTHG","FTAG"].map(n=>col.indexOf(n));
+    for(const f of filas){
+      const [d,l,v,gl,gv]=i.map(k=>f.split(",")[k]);
+      if(d&&gl&&gv)todos.push({f:fechaDe(d),h:clave(l),a:clave(v),gh:+gl,ga:+gv});
+    }
+  }
+  partidos=todos.sort((x,y)=>x.f-y.f);
+}
+async function aciertos(md){
+  const num=+(md.match(/## Jornada (\d+)/)||[])[1];
+  if(!num)return;
+  const lista=await Promise.all([...Array(6).keys()].map(i=>num-i).filter(n=>n>0).map(n=>texto("historial/jornada_"+n+".md")));
+  let h="";
+  for(const m of lista){
+    const c=m.match(/## (Jornada \d+) \(desde el ([\d/]+)\)/);
+    if(!c)continue;
+    const ini=fechaDe(c[2]),dia=864e5;
+    let jugados=0,tu=0,app=0,marcados=0;
+    for(const l of m.split("\n")){
+      if(!/^\|\s*\d/.test(l))continue;
+      const [,eq,s]=l.split("|").slice(1,-1).map(v=>v.trim().replace(/\*/g,""));
+      const [x,y]=limpio(eq).split(" - ").map(equipo);
+      const p=partidos.find(p=>p.h===x&&p.a===y&&p.f>=ini-dia&&p.f<=ini+4*dia);
+      if(!p)continue;
+      const r=p.gh>p.ga?"1":p.gh<p.ga?"2":"X",mio=marcas[c[1]+"|"+limpio(eq)]||[];
+      jugados++;
+      if(s[0]===r)app++;
+      if(mio.length){marcados++;if(mio.includes(r))tu++}
+    }
+    if(jugados)h+=`<div class="p"><span class="m">${c[1]}<br><small>${marcados?"Tú: "+tu+" de "+marcados+" · ":""}Pronóstico: ${app} de ${jugados}</small></span></div>`;
+  }
+  document.getElementById("aciertos").innerHTML=h?"<h2>Aciertos</h2>"+h:"";
+}
 async function cargar(){
   const e=document.getElementById("estado");
   try{
@@ -77,6 +126,7 @@ async function cargar(){
     const md=await r.text();
     e.textContent=pintar(md);
     try{localStorage.setItem("q",md)}catch{}
+    await cargarResultados();pintar(md);await aciertos(md);
   }catch{
     let md;try{md=localStorage.getItem("q")}catch{}
     e.textContent=md?"Sin conexión. "+pintar(md):"No se han podido cargar los datos.";
