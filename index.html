@@ -10,28 +10,45 @@
 body{margin:0;background:var(--f);color:var(--t);font:16px -apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px;max-width:560px;margin-inline:auto}
 h1{margin:0;color:var(--v)}h2{font-size:1.05rem;margin:24px 0 8px}small,#estado{color:var(--g);font-size:.85rem}
 .p{display:flex;gap:10px;align-items:center;background:var(--c);border-radius:12px;padding:10px 12px;margin-bottom:6px}
-.n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--v);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
+.s{display:none}.ver .s{display:block}.b{display:flex;gap:4px}button{font:inherit;font-weight:700;border:1px solid var(--g);background:none;color:var(--t);border-radius:8px;min-width:34px;padding:6px 4px}button.on{background:var(--v);border-color:var(--v);color:#fff}#ver{width:100%;padding:12px;margin-top:12px}.i{display:none}.ver .i{display:inline}
+.n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--g);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
 </style></head><body>
-<h1>Quiniela</h1><div id="estado">Cargando…</div><main id="m"></main>
+<h1>Quiniela</h1><div id="estado">Cargando…</div><button id="ver">Ver pronóstico</button><main id="m"></main>
 <script>
 const URL_DATOS="https://raw.githubusercontent.com/jubiladoscdls-wq/Quiniela/main/QUINIELA.md";
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fila=(n,eq,signo,extra)=>`<div class="p"><span class="n">${n}</span><span class="m">${esc(eq)}<br><small>${esc(extra)}</small></span><span class="s">${esc(signo)}</span></div>`;
+let marcas={};try{marcas=JSON.parse(localStorage.getItem("marcas"))||{}}catch{}
+function fila(j,n,eq,signo,extra,ops){
+  const k=j+"|"+eq;
+  return `<div class="p"><span class="n">${n}</span><span class="m">${esc(eq)}<br><small class="i">${esc(extra)}</small></span><span class="b">`+
+    ops.map(o=>`<button data-k="${esc(k)}" data-o="${o}" class="${(marcas[k]||[]).includes(o)?"on":""}">${o}</button>`).join("")+
+    `</span><span class="s">${esc(signo)}</span></div>`;
+}
 function pintar(md){
-  let h="",fecha="";
+  let h="",fecha="",j="";
   for(const l of md.split("\n")){
     let x;
     if(l.startsWith("Actualizado"))fecha=l.split(". ")[0];
-    else if(l.startsWith("## "))h+=`<h2>${esc(l.slice(3))}</h2>`;
+    else if(l.startsWith("## ")){j=l.slice(3).split(" (")[0];h+=`<h2>${esc(l.slice(3))}</h2>`}
     else if(/^\|\s*\d/.test(l)){
       const [n,eq,s,p]=l.split("|").slice(1,-1).map(v=>v.trim().replace(/\*/g,""));
       const d=s.match(/\((doble \w+)\)/);
-      h+=fila(n,eq,s.split(" ")[0],"1/X/2: "+p+" %"+(d?" · "+d[1]:""));
-    }else if(x=l.match(/^- (.+): \*\*(\w)\*\*(.*)/))h+=fila("15",x[1],x[2],"Pleno al 15: goles"+x[3]);
+      h+=fila(j,n,eq,s.split(" ")[0],"1/X/2: "+p+" %"+(d?" · "+d[1]:""),["1","X","2"]);
+    }else if(x=l.match(/^- (.+): \*\*(\w)\*\*(.*)/))h+=fila(j,"15",x[1],x[2],"Pleno al 15: goles"+x[3],["0","1","2","M"]);
   }
   document.getElementById("m").innerHTML=h;
   return fecha;
 }
+document.getElementById("m").addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  const {k,o}=b.dataset,l=marcas[k]||[];
+  marcas[k]=l.includes(o)?l.filter(v=>v!==o):[...l,o];
+  b.classList.toggle("on");
+  try{localStorage.setItem("marcas",JSON.stringify(marcas))}catch{}
+});
+document.getElementById("ver").addEventListener("click",ev=>{
+  ev.target.textContent=document.body.classList.toggle("ver")?"Ocultar pronóstico":"Ver pronóstico";
+});
 async function cargar(){
   const e=document.getElementById("estado");
   try{
