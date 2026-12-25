@@ -12,17 +12,18 @@ h1{margin:0;color:var(--v)}h2{font-size:1.05rem;margin:24px 0 8px}small,#estado{
 .p{display:flex;gap:10px;align-items:center;background:var(--c);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 .s{display:none}.ver .s{display:block}.b{display:flex;gap:4px}button{font:inherit;font-weight:700;border:1px solid var(--g);background:none;color:var(--t);border-radius:8px;min-width:34px;padding:6px 4px}button.on{background:var(--v);border-color:var(--v);color:#fff}#ver{width:100%;padding:12px;margin-top:12px}.i{display:none}.ver .i{display:inline}
 #cuenta{position:sticky;bottom:0;background:var(--c);border:1px solid var(--v);border-radius:12px;padding:10px 12px;margin-top:12px;padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}#cuenta div+div{margin-top:4px}
+.b span{display:flex;flex-direction:column;align-items:center;gap:2px}.b small{font-size:.72rem;visibility:hidden}.ver .b small{visibility:visible}.ver button.r{border:2px solid #e0a100}.ver .s,.ver .i{display:none}
 .n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--g);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
-</style></head><body>
-<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ver pronóstico</button><main id="m"></main><div id="cuenta"></div>
+</style></head><body class="ver">
+<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ocultar pronóstico</button><main id="m"></main><div id="cuenta"></div>
 <script>
 const URL_DATOS="https://raw.githubusercontent.com/jubiladoscdls-wq/Quiniela/main/QUINIELA.md";
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let marcas={};try{marcas=JSON.parse(localStorage.getItem("marcas"))||{}}catch{}
-function fila(j,n,eq,signo,extra,ops){
+function fila(j,n,eq,signo,extra,ops,pc,rec){
   const k=j+"|"+eq;
   return `<div class="p"><span class="n">${n}</span><span class="m">${esc(eq)}<br><small class="i">${esc(extra)}</small></span><span class="b">`+
-    ops.map(o=>`<button data-k="${esc(k)}" data-o="${o}" class="${(marcas[k]||[]).includes(o)?"on":""}">${o}</button>`).join("")+
+    ops.map((o,i)=>`<span><button data-k="${esc(k)}" data-o="${o}" class="${(marcas[k]||[]).includes(o)?"on":""}${rec.includes(o)?" r":""}">${o}</button><small>${pc[i]?esc(pc[i])+"%":"&nbsp;"}</small></span>`).join("")+
     `</span><span class="s">${esc(signo)}</span></div>`;
 }
 function pintar(md){
@@ -34,8 +35,8 @@ function pintar(md){
     else if(/^\|\s*\d/.test(l)){
       const [n,eq,s,p]=l.split("|").slice(1,-1).map(v=>v.trim().replace(/\*/g,""));
       const d=s.match(/\((doble \w+)\)/);
-      h+=fila(j,n,eq,s.split(" ")[0],"1/X/2: "+p+" %"+(d?" · "+d[1]:""),["1","X","2"]);
-    }else if(x=l.match(/^- (.+): \*\*(\w)\*\*(.*)/))h+=fila(j,"15",x[1],x[2],"Pleno al 15: goles"+x[3],["0","1","2","M"]);
+      h+=fila(j,n,eq,s.split(" ")[0],"1/X/2: "+p+" %"+(d?" · "+d[1]:""),["1","X","2"],p.split("/"),d?d[1].slice(6):s[0]);
+    }else if(x=l.match(/^- (.+): \*\*(\w)\*\*(.*)/))h+=fila(j,"15",x[1],x[2],"Pleno al 15: goles"+x[3],["0","1","2","M"],[],x[2]);
   }
   document.getElementById("m").innerHTML=h;
   contar();
