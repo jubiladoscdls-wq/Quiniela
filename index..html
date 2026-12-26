@@ -1,0 +1,196 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="El Pleno">
+<link rel="apple-touch-icon" href="icono.png">
+<title>El Pleno</title>
+<style>
+:root{color-scheme:light dark;--f:#f3f5f2;--c:#fff;--t:#17201a;--g:#647067;--v:#0b7a43}
+@media(prefers-color-scheme:dark){:root{--f:#0f1411;--c:#1a211d;--t:#eef2ef;--g:#98a59c;--v:#2fbd74}}
+body{margin:0;background:var(--f);color:var(--t);font:16px -apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px;max-width:560px;margin-inline:auto}
+h1{margin:0;color:var(--v)}h2{font-size:1.05rem;margin:24px 0 8px}small,#estado{color:var(--g);font-size:.85rem}
+.p{display:flex;gap:10px;align-items:center;background:var(--c);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.s{display:none}.ver .s{display:block}.b{display:flex;gap:4px}button{font:inherit;font-weight:700;border:1px solid var(--g);background:none;color:var(--t);border-radius:8px;min-width:34px;padding:6px 4px}button.on{background:var(--v);border-color:var(--v);color:#fff}#ver{width:100%;padding:12px;margin-top:12px}.i{display:none}.ver .i{display:inline}
+#cuenta{position:sticky;bottom:0;background:var(--c);border:1px solid var(--v);border-radius:12px;padding:10px 12px;margin-top:12px;padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}#cuenta div+div{margin-top:4px}
+.b span{display:flex;flex-direction:column;align-items:center;gap:2px}.b small{font-size:.72rem;visibility:hidden}.ver .b small{visibility:visible}.ver button.r{border:2px solid #e0a100}.ver .s,.ver .i{display:none}
+#cuenta button{width:100%;margin:6px 0 4px;padding:8px}#m button:disabled{opacity:.35;color:var(--t)}#m button.on:disabled{opacity:1;color:#fff}
+*{touch-action:manipulation}
+.g{display:block;font-weight:700;font-size:.9rem;color:var(--v)}.g.vivo{color:#d9342b}
+.n{color:var(--g);width:20px}.m{flex:1}.s{background:var(--g);color:#fff;font-weight:700;border-radius:8px;min-width:34px;padding:6px 4px;text-align:center}
+</style></head><body class="ver">
+<h1>El Pleno</h1><div id="estado">Cargando…</div><button id="ver">Ocultar pronóstico</button><main id="m"></main><section id="aciertos"></section><div id="cuenta"></div>
+<script>
+const URL_DATOS="https://raw.githubusercontent.com/jubiladoscdls-wq/Quiniela/main/QUINIELA.md";
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ALIAS_T="At. Madrid=Ath Madrid;Rayo Vallecano=Vallecano;Atletico Madrid=Ath Madrid;Atletico=Ath Madrid;Athletic=Ath Bilbao;Athletic Bilbao=Ath Bilbao;Real Sociedad=Sociedad;Real Sociedad B=Sociedad B;Racing Santander=Santander;Racing=Santander;Deportivo=La Coruna;Deportivo La Coruna=La Coruna;Celta Vigo=Celta;Celta Fortuna=Celta B;Real Betis=Betis;Deportivo Alaves=Alaves;Espanyol=Espanol;Real Valladolid=Valladolid;Real Oviedo=Oviedo;Sporting Gijon=Sp Gijon;Sporting=Sp Gijon;Real Zaragoza=Zaragoza;Cultural Leonesa=Leonesa;Manchester City=Man City;Manchester United=Man United;Nottingham Forest=Nott'm Forest;Leeds United=Leeds;Ipswich Town=Ipswich;Hull City=Hull;Coventry City=Coventry;Newcastle United=Newcastle;Tottenham Hotspur=Tottenham;Brighton Hove Albion=Brighton;West Ham United=West Ham;Wolverhampton=Wolves;Wolverhampton Wanderers=Wolves;Leicester City=Leicester;Norwich City=Norwich;Stoke City=Stoke;Swansea City=Swansea;Cardiff City=Cardiff;Birmingham City=Birmingham;Blackburn Rovers=Blackburn;Derby County=Derby;Preston North End=Preston;Queens Park Rangers=QPR;West Bromwich Albion=West Brom;West Bromwich=West Brom;Sheffield Wednesday=Sheffield Weds;Charlton Athletic=Charlton;Oxford United=Oxford;Lincoln City=Lincoln;Bolton Wanderers=Bolton;Heart of Midlothian=Hearts;Borussia Dortmund=Dortmund;Bayer Leverkusen=Leverkusen;Eintracht Frankfurt=Ein Frankfurt;Borussia Monchengladbach=M'gladbach;Colonia=FC Koln;Bayern Munchen=Bayern Munich;Bayern=Bayern Munich;Inter Milan=Inter;Inter de Milan=Inter;Napoles=Napoli;Paris Saint Germain=Paris SG;PSG=Paris SG;Sporting Lisboa=Sp Lisbon;Sporting Portugal=Sp Lisbon;Oporto=Porto;PSV=PSV Eindhoven;Real Sporting=Sp Gijon;Internazionale=Inter;Sporting CP=Sp Lisbon;1. FC Koln=FC Koln;FC Cologne=FC Koln;Cultural y Deportiva Leonesa=Leonesa";
+const QUITAR=new Set("fc cf ud cd rc rcd sd ca afc ac as ssc sc club de r".split(" "));
+const clave=n=>n.normalize("NFKD").replace(/[^\x00-\x7f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(w=>w&&!QUITAR.has(w)).join(" ");
+const ALIAS=new Map(ALIAS_T.split(";").map(x=>{const [a,b]=x.split("=");return [clave(a),clave(b)]}));
+const equipo=n=>ALIAS.get(clave(n))||clave(n);
+const limpio=eq=>eq.replace(/ \((sin datos|aprox\.)\)/g,"");
+let partidos=[],directo=new Map(),ultimoMd="";
+const DIA=864e5;
+const LIGAS="esp.1 esp.2 eng.1 eng.2 sco.1 ger.1 ita.1 fra.1 por.1 ned.1 uefa.champions uefa.europa".split(" ");
+const parecido=(a,b)=>a===b||(" "+a+" ").includes(" "+b+" ")||(" "+b+" ").includes(" "+a+" ");
+function buscar(lista,x,y,ini){
+  const enFecha=lista.filter(p=>p.f>=ini-DIA&&p.f<ini+5*DIA);
+  const igual=enFecha.find(p=>p.h===x&&p.a===y);
+  if(igual)return igual;
+  const c=enFecha.filter(p=>parecido(p.h,x)&&parecido(p.a,y));
+  return c.length===1?c[0]:null;
+}
+function marcador(eq,ini){
+  if(!ini)return "";
+  const lista=[...directo.values()],t=limpio(eq).split(" - ").map(equipo);
+  let p,txt;
+  if(t.length===2){p=buscar(lista,t[0],t[1],ini);if(p)txt=p.gh+" - "+p.ga}
+  else{
+    p=lista.find(p=>p.f>=ini-DIA&&p.f<ini+5*DIA&&(p.h===t[0]||p.a===t[0]));
+    if(p)txt="Goles: "+(p.h===t[0]?p.gh:p.ga);
+  }
+  if(!p||p.estado==="pre")return "";
+  if(p.fin)return `<span class="g">${txt} · Final</span>`;
+  return p.estado==="in"?`<span class="g vivo">${txt} · ${esc(p.reloj)}</span>`:"";
+}
+const ymd=t=>new Date(t).toISOString().slice(0,10).replace(/-/g,"");
+async function cargarDirecto(desde,hasta){
+  await Promise.all(LIGAS.map(async l=>{
+    try{
+      const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?dates=${ymd(desde)}-${ymd(hasta)}&limit=500`,{cache:"no-store"});
+      if(!r.ok)return;
+      for(const e of (await r.json()).events||[]){
+        const c=e.competitions[0],h=c.competitors.find(t=>t.homeAway==="home"),a=c.competitors.find(t=>t.homeAway==="away"),st=c.status||e.status;
+        directo.set(e.id,{f:Date.parse(e.date),h:equipo(h.team.displayName),a:equipo(a.team.displayName),gh:+h.score,ga:+a.score,estado:st.type.state,fin:st.type.completed,reloj:st.type.shortDetail});
+      }
+    }catch{}
+  }));
+}
+let marcas={};try{marcas=JSON.parse(localStorage.getItem("marcas"))||{}}catch{}
+function fila(j,n,eq,signo,extra,ops,pc,rec,ini){
+  const k=j+"|"+limpio(eq);
+  return `<div class="p"><span class="n">${n}</span><span class="m">${esc(eq)}<br><small class="i">${esc(extra)}</small>${marcador(eq,ini)}</span><span class="b">`+
+    ops.map((o,i)=>`<span><button data-k="${esc(k)}" data-o="${o}" class="${(marcas[k]||[]).includes(o)?"on":""}${rec.includes(o)?" r":""}">${o}</button><small>${pc[i]?esc(pc[i])+"%":"&nbsp;"}</small></span>`).join("")+
+    `</span><span class="s">${esc(signo)}</span></div>`;
+}
+function pintar(md){
+  let h="",fecha="",j="",ini=0;
+  for(const l of md.split("\n")){
+    let x;
+    if(l.startsWith("Actualizado"))fecha=l.split(". ")[0];
+    else if(l.startsWith("## ")){j=l.slice(3).split(" (")[0];h+=`<h2>${esc(l.slice(3))}</h2>`;const f=l.match(/desde el ([\d/]+)/);ini=f?fechaDe(f[1]):0}
+    else if(/^\|\s*\d/.test(l)){
+      const [n,eq,s,p]=l.split("|").slice(1,-1).map(v=>v.trim().replace(/\*/g,""));
+      const d=s.match(/\((doble \w+)\)/);
+      h+=fila(j,n,eq,s.split(" ")[0],"1/X/2: "+p+" %"+(d?" · "+d[1]:""),["1","X","2"],p.split("/"),d?d[1].slice(6):s[0],ini);
+    }else if(x=l.match(/^- (.+): \*\*(\w)\*\*(.*)/))h+=fila(j,"15",x[1],x[2],"Pleno al 15: goles"+x[3],["0","1","2","M"],[],x[2],ini);
+  }
+  document.getElementById("m").innerHTML=h;
+  contar();
+  return fecha;
+}
+let cerradas={};try{cerradas=JSON.parse(localStorage.getItem("cerradas"))||{}}catch{}
+function contar(){
+  const js={};
+  for(const p of document.getElementById("m").innerHTML.matchAll(/data-k="([^"]*)" data-o="X"/g)){
+    const k=p[1].replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"),j=k.split("|")[0];
+    (js[j]=js[j]||[]).push((marcas[k]||[]).length);
+  }
+  document.getElementById("cuenta").innerHTML=Object.entries(js).map(([j,n])=>{
+    const hechos=n.filter(v=>v).length,d=n.filter(v=>v===2).length,t=n.filter(v=>v===3).length;
+    let r=hechos+"/"+n.length+" partidos";
+    if(hechos===n.length){
+      const col=2**d*3**t,eur=(Math.max(col,2)*0.75).toFixed(2).replace(".",",");
+      r=d+" dobles · "+t+" triples · "+col.toLocaleString("es-ES")+(col===1?" columna":" columnas")+" · "+eur+" €"+(col===1?" (mínimo 2 apuestas)":"");
+    }
+    const c=cerradas[j];
+    const bt=hechos===n.length||c?`<button data-j="${esc(j)}">${c?"🔒 Guardada · Modificar":"Guardar quiniela"}</button>`:"";
+    return "<div><b>"+esc(j)+":</b> "+r+bt+"</div>";
+  }).join("");
+  document.querySelectorAll?.("#m button").forEach(b=>b.disabled=!!cerradas[b.dataset.k.split("|")[0]]);
+}
+document.getElementById("cuenta").addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  const j=b.dataset.j;
+  if(cerradas[j]){if(!confirm("¿Modificar la quiniela guardada de la "+j+"?"))return;delete cerradas[j]}
+  else cerradas[j]=true;
+  try{localStorage.setItem("cerradas",JSON.stringify(cerradas))}catch{}
+  contar();
+});
+document.getElementById("m").addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  const {k,o}=b.dataset,l=marcas[k]||[];
+  if(cerradas[k.split("|")[0]])return;
+  marcas[k]=l.includes(o)?l.filter(v=>v!==o):[...l,o];
+  b.classList.toggle("on");
+  contar();
+  try{localStorage.setItem("marcas",JSON.stringify(marcas))}catch{}
+});
+document.getElementById("ver").addEventListener("click",ev=>{
+  ev.target.textContent=document.body.classList.toggle("ver")?"Ocultar pronóstico":"Ver pronóstico";
+});
+const RAW=URL_DATOS.replace("QUINIELA.md","");
+const texto=async u=>{try{const r=await fetch(RAW+u,{cache:"no-cache"});return r.ok?await r.text():""}catch{return ""}};
+const fechaDe=d=>{const [dd,mm,aa]=d.split("/").map(Number);return Date.UTC(aa<100?2000+aa:aa,mm-1,dd)};
+async function cargarResultados(){
+  const h=new Date(),a=(h.getFullYear()-(h.getMonth()<6?1:0))%100,t=""+a+(a+1);
+  const csv=await Promise.all("SP1 SP2 E0 E1 SC0 D1 I1 F1 P1 N1".split(" ").map(l=>texto("datos/"+l+"_"+t+".csv")));
+  const todos=[];
+  for(const c of csv){
+    const [cab,...filas]=c.replace(/^\uFEFF/,"").split(/\r?\n/),col=cab.split(",");
+    const i=["Date","HomeTeam","AwayTeam","FTHG","FTAG"].map(n=>col.indexOf(n));
+    for(const f of filas){
+      const [d,l,v,gl,gv]=i.map(k=>f.split(",")[k]);
+      if(d&&gl&&gv)todos.push({f:fechaDe(d),h:clave(l),a:clave(v),gh:+gl,ga:+gv});
+    }
+  }
+  partidos=todos.sort((x,y)=>x.f-y.f);
+}
+async function aciertos(md){
+  const num=+(md.match(/## Jornada (\d+)/)||[])[1];
+  if(!num)return;
+  const lista=await Promise.all([...Array(6).keys()].map(i=>num-i).filter(n=>n>0).map(n=>texto("historial/jornada_"+n+".md")));
+  let h="";
+  for(const m of lista){
+    const c=m.match(/## (Jornada \d+) \(desde el ([\d/]+)\)/);
+    if(!c)continue;
+    const ini=fechaDe(c[2]),dia=864e5;
+    let jugados=0,tu=0,app=0,marcados=0;
+    for(const l of m.split("\n")){
+      if(!/^\|\s*\d/.test(l))continue;
+      const [,eq,s]=l.split("|").slice(1,-1).map(v=>v.trim().replace(/\*/g,""));
+      const [x,y]=limpio(eq).split(" - ").map(equipo);
+      const d=buscar([...directo.values()],x,y,ini);
+      const p=d&&d.fin?d:partidos.find(p=>p.h===x&&p.a===y&&p.f>=ini-dia&&p.f<=ini+4*dia);
+      if(!p)continue;
+      const r=p.gh>p.ga?"1":p.gh<p.ga?"2":"X",mio=marcas[c[1]+"|"+limpio(eq)]||[];
+      jugados++;
+      if(s[0]===r)app++;
+      if(mio.length){marcados++;if(mio.includes(r))tu++}
+    }
+    if(jugados)h+=`<div class="p"><span class="m">${c[1]}<br><small>${marcados?"Tú: "+tu+" de "+marcados+" · ":""}Pronóstico: ${app} de ${jugados}</small></span></div>`;
+  }
+  document.getElementById("aciertos").innerHTML=h?"<h2>Aciertos</h2>"+h:"";
+}
+async function cargar(){
+  const e=document.getElementById("estado");
+  try{
+    const r=await fetch(URL_DATOS+"?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw 0;
+    const md=await r.text();
+    e.textContent=pintar(md);
+    try{localStorage.setItem("q",md)}catch{}
+    ultimoMd=md;
+    await Promise.all([cargarResultados(),cargarDirecto(Date.now()-40*DIA,Date.now()+DIA)]);pintar(md);await aciertos(md);
+  }catch{
+    let md;try{md=localStorage.getItem("q")}catch{}
+    e.textContent=md?"Sin conexión. "+pintar(md):"No se han podido cargar los datos.";
+  }
+}
+cargar();
+setInterval(async()=>{
+  if(document.hidden||!ultimoMd)return;
+  await cargarDirecto(Date.now()-DIA,Date.now()+DIA);
+  pintar(ultimoMd);await aciertos(ultimoMd);
+},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)cargar()});
+</script></body></html>
