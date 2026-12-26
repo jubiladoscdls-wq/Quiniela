@@ -53,17 +53,27 @@ function marcador(eq,ini){
   return p.estado==="in"?`<span class="g vivo">${txt} · ${esc(p.reloj)}</span>`:"";
 }
 const ymd=t=>new Date(t).toISOString().slice(0,10).replace(/-/g,"");
+let fallos=0;
+function meses(desde,hasta){
+  const d=new Date(desde),fin=new Date(hasta),r=[];
+  for(let a=d.getUTCFullYear(),m=d.getUTCMonth();a*12+m<=fin.getUTCFullYear()*12+fin.getUTCMonth();m++){
+    if(m>11){m=0;a++}
+    r.push(""+a+String(m+1).padStart(2,"0"));
+  }
+  return r;
+}
 async function cargarDirecto(desde,hasta){
-  await Promise.all(LIGAS.map(async l=>{
+  fallos=0;
+  await Promise.all(LIGAS.flatMap(l=>meses(desde,hasta).map(async mes=>{
     try{
-      const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?dates=${ymd(desde)}-${ymd(hasta)}&limit=500`,{cache:"no-store"});
-      if(!r.ok)return;
+      const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?dates=${mes}&limit=200`,{cache:"no-store"});
+      if(!r.ok){fallos++;return}
       for(const e of (await r.json()).events||[]){
         const c=e.competitions[0],h=c.competitors.find(t=>t.homeAway==="home"),a=c.competitors.find(t=>t.homeAway==="away"),st=c.status||e.status;
         directo.set(e.id,{f:Date.parse(e.date),h:equipo(h.team.displayName),a:equipo(a.team.displayName),gh:+h.score,ga:+a.score,estado:st.type.state,fin:st.type.completed,reloj:st.type.shortDetail});
       }
-    }catch{}
-  }));
+    }catch{fallos++}
+  })));
 }
 let marcas={};try{marcas=JSON.parse(localStorage.getItem("marcas"))||{}}catch{}
 function fila(j,n,eq,signo,extra,ops,pc,rec,ini){
@@ -177,10 +187,11 @@ async function cargar(){
     const r=await fetch(URL_DATOS+"?t="+Date.now(),{cache:"no-store"});
     if(!r.ok)throw 0;
     const md=await r.text();
-    e.textContent=pintar(md);
+    const fecha=pintar(md);e.textContent=fecha;
     try{localStorage.setItem("q",md)}catch{}
     ultimoMd=md;
     await Promise.all([cargarResultados(),cargarDirecto(Date.now()-40*DIA,Date.now()+DIA)]);pintar(md);await aciertos(md);
+    if(fallos&&!directo.size)e.textContent=fecha+" · ESPN no responde, sin marcadores";
   }catch{
     let md;try{md=localStorage.getItem("q")}catch{}
     e.textContent=md?"Sin conexión. "+pintar(md):"No se han podido cargar los datos.";
