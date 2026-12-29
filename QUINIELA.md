@@ -1,6 +1,6 @@
 # Quiniela
 
-Actualizado el 28/12/2026. Porcentajes: 1 / X / 2.
+Actualizado el 29/12/2026. Porcentajes: 1 / X / 2.
 
 ## Jornada 33 (desde el 02/01/2027)
 
@@ -11,7 +11,7 @@ Actualizado el 28/12/2026. Porcentajes: 1 / X / 2.
 | 3 | Real Sociedad - Osasuna | **1** | 53/23/24 |
 | 4 | Villarreal - Sevilla | **1** | 59/21/20 |
 | 5 | Real Madrid - Getafe | **1** | 77/17/6 |
-| 6 | Málaga - Elche | **1** (doble 12) | 37/25/37 |
+| 6 | Málaga - Elche | **1** (doble 12) | 38/25/37 |
 | 7 | Racing Santander - Athletic Club | **2** (doble 12) | 33/23/44 |
 | 8 | Celta - Deportivo | **1** | 49/26/24 |
 | 9 | Betis - Alavés | **1** | 53/23/24 |
