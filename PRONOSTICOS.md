@@ -1,6 +1,6 @@
 # Pronosticos: 3 de enero de 2027
 
-Datos hasta 21/12/2026
+Datos hasta 22/12/2026
 
 | N | Partido | Signo | 1 | X | 2 |
 |-|-|-|-|-|-|
