@@ -1,6 +1,6 @@
 # Pronosticos: 3 de enero de 2027
 
-Datos hasta 22/12/2026
+Datos hasta 28/12/2026
 
 | N | Partido | Signo | 1 | X | 2 |
 |-|-|-|-|-|-|
@@ -8,7 +8,7 @@ Datos hasta 22/12/2026
 | 2 | Levante - Valencia | **1** | 41% | 26% | 33% |
 | 3 | Sociedad - Osasuna | **1** | 51% | 23% | 26% |
 | 4 | Villarreal - Sevilla | **1** | 57% | 21% | 22% |
-| 5 | Real Madrid - Getafe | **1** | 76% | 17% | 7% |
+| 5 | Real Madrid - Getafe | **1** | 76% | 18% | 7% |
 | 6 | Malaga - Elche | **2** | 36% | 25% | 39% |
 | 7 | Santander - Ath Bilbao | **2** | 31% | 23% | 46% |
 | 8 | Celta - La Coruna | **1** | 48% | 27% | 26% |
