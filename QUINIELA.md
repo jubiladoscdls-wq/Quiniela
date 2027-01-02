@@ -1,6 +1,6 @@
 # Quiniela
 
-Actualizado el 01/01/2027. Porcentajes: 1 / X / 2.
+Actualizado el 02/01/2027. Porcentajes: 1 / X / 2.
 
 ## Jornada 33 (desde el 02/01/2027)
 
